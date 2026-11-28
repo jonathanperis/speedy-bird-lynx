@@ -3,15 +3,15 @@ import { defineConfig } from 'astro/config';
 import sitemap from '@astrojs/sitemap';
 import { paperTheme } from './src/lib/code-theme.mjs';
 
-// The custom domain serves this project at the host root. Set SITE_BASE to build
-// under another path.
-const base = process.env.SITE_BASE?.trim() || '';
+// GitHub Pages serves this project at jonathanperis.dev/speedy-bird-lynx/. Set SITE_BASE to
+// build under another path ("/" for the host root).
+const base = process.env.SITE_BASE?.trim() || '/speedy-bird-lynx';
 
 export default defineConfig({
   integrations: [sitemap()],
   output: 'static',
   outDir: 'out',
-  site: 'https://speedy-bird-lynx.jonathanperis.tech',
+  site: 'https://jonathanperis.dev',
   base,
   markdown: {
     shikiConfig: { theme: paperTheme },

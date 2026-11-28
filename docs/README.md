@@ -1,6 +1,6 @@
 # Speedy Bird website and documentation
 
-Astro 7 static site deployed to [GitHub Pages](https://speedy-bird-lynx.jonathanperis.tech/). Its home page plays the game itself, the ReactLynx build in Lynx's web runtime, and the manual is generated from `wiki/*.md`. The visual system is described in the root `DESIGN.md`.
+Astro 7 static site deployed to [GitHub Pages](https://jonathanperis.dev/speedy-bird-lynx/). Its home page plays the game itself, the ReactLynx build in Lynx's web runtime, and the manual is generated from `wiki/*.md`. The visual system is described in the root `DESIGN.md`.
 
 ## Run locally
 
@@ -11,7 +11,7 @@ bun install --frozen-lockfile
 npm run dev
 ```
 
-Development, preview, and production serve the host root, so the home page is `http://localhost:4321/` and the manual is `/docs/`. Set `SITE_BASE` to build under another path. To build, check, and preview:
+Development, preview, and production serve the project path `/speedy-bird-lynx/`, so the home page is `http://localhost:4321/speedy-bird-lynx/` and the manual is `/speedy-bird-lynx/docs/`. Set `SITE_BASE` to build under another path (`SITE_BASE=/` for the host root). To build, check, and preview:
 
 ```sh
 npm run build
@@ -45,7 +45,7 @@ Open the preview URL Astro prints. Build output is `out/`; generated files are n
 | `public/assets/` | Browser copies of root game sprites and sounds |
 | `public/og-image.png`, icons | Social preview and browser icons |
 | `scripts/check-site.mjs` | Offline build checks: wiki routes, local links/fragments, unique IDs, canonical/OG URLs, that every local asset exists, that JSON-LD parses, and that no page has inline event handlers or script URLs and no guide has scripts |
-| `astro.config.mjs` | Site URL, base path (`SITE_BASE`, default host root), output directory, sitemap, Markdown code theme, and the dev server's file access |
+| `astro.config.mjs` | Site URL, base path (`SITE_BASE`, default `/speedy-bird-lynx`), output directory, sitemap, Markdown code theme, and the dev server's file access |
 
 The build reads files outside `docs/` (the engine, host sources, manifests), so run it from `docs/`.
 

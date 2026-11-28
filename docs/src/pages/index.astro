@@ -30,7 +30,7 @@ const scenery = [
   `--ground-top: ${percent(CANVAS_HEIGHT - GROUND_H, CANVAS_HEIGHT)}`,
   `--ground-width: ${percent(GROUND_W, CANVAS_WIDTH)}`,
 ].join('; ');
-const siteUrl = 'https://speedy-bird-lynx.jonathanperis.tech/';
+const siteUrl = new URL(`${base}/`, Astro.site).href;
 const frameLoop = excerpt('src/hooks/useGame.ts', 'frame-loop');
 
 // Sheet 1 chart: speed against score, from the same rows as the table.
