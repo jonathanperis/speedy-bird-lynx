@@ -1,4 +1,4 @@
 User-agent: *
 Allow: /
 
-Sitemap: https://speedy-bird-lynx.jonathanperis.tech/sitemap-index.xml
+Sitemap: https://jonathanperis.dev/speedy-bird-lynx/sitemap-index.xml

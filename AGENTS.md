@@ -4,9 +4,9 @@ Harness-neutral operating guide for automated coding agents working in this repo
 
 Cross-platform Flappy Bird clone built with ReactLynx + TypeScript. One codebase runs on Android, iOS, and the Web. Both native hosts register the `SpeedyBirdModule` bridge (sound, saved best score, announcements).
 
-**Play online:** https://speedy-bird-lynx.jonathanperis.tech/
+**Play online:** https://jonathanperis.dev/speedy-bird-lynx/
 
-**Docs:** https://speedy-bird-lynx.jonathanperis.tech/docs/
+**Docs:** https://jonathanperis.dev/speedy-bird-lynx/docs/
 
 ---
 
