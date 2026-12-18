@@ -75,7 +75,7 @@ The Podfile aligns older pod deployment targets to iOS 15. For the Lynx target o
 1. Read current stable release notes and peer dependencies. Check native POMs/podspecs as well as npm versions.
 2. Update compatible packages and regenerate both Bun lockfiles. Re-run frozen installs to prove reproducibility.
 3. Run `bun run lint`, `bun run check`, `bun run build`, and `bun run build:web-host` at the repository root, then `bun audit`.
-4. In `docs/`, run `npm run build`, `npm run check:site`, and `bun audit` using Node.js >=22.12.
+4. In `docs/`, run `npm run build`, `npm run check:site`, and `bun audit` using Node.js >=22.23.4.
 5. After the bundle build, run `./gradlew assembleDebug assembleRelease lintDebug` in `android/`, then install the APK on an emulator and play a round: compilation does not catch binary incompatibilities such as the Fresco 3 crash. Inspect signing status rather than assuming a release APK is signed.
 6. Run `bundle exec pod install` and `xcodebuild test` in `ios/`. Report compilation, simulator, signing, and device evidence separately.
 7. Update this page, setup instructions, workflow pins, and the platform matrix. Keep historical migration plans marked as historical.
