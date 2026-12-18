@@ -20,7 +20,7 @@
     "@fontsource/atkinson-hyperlegible-next": "^5.3.0",
     "@fontsource/barlow-condensed": "^5.3.0",
     "@fontsource/jetbrains-mono": "^5.3.0",
-    "astro": "^7.3.6",
+    "astro": "^7.4.7",
     "ultrahtml": "^1.7.0"
   },
   "devDependencies": {
@@ -28,11 +28,14 @@
     "typescript": "^7.0.2"
   },
   "overrides": {
+    "css-what": ">=8.1.0",
     "http-cache-semantics": "^4.3.0",
     "postcss": "^8.5.29",
+    "semver": ">=7.8.6",
     "sharp": "^0.35.5",
     "source-map-js": "^1.2.2",
     "undici": "^8.12.2",
+    "vite": "^8.3.7",
     "zod": "^4.6.6"
   }
 }
