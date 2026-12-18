@@ -193,10 +193,9 @@ def draw_background() -> Image.Image:
     img = Image.new("RGBA", (w, h), SKY_MID)
     d = ImageDraw.Draw(img)
 
-    # Smooth stepped sky bands
+    # Smooth stepped sky bands; keep the top edge pure SKY_MID (#00BBC4) to match BG_COLOR / --sky.
     bands = [
-        (0, 56, SKY_TOP),
-        (56, 120, SKY_MID),
+        (0, 120, SKY_MID),
         (120, 158, SKY_LOW),
         (158, 228, SKY_HORIZON),
     ]
@@ -303,17 +302,15 @@ def draw_ground() -> Image.Image:
     # Sand highlight band
     d.rectangle([0, 20, w - 1, 22], fill=SAND_HI)
 
-    # Subtle periodic soil strata & pebble texture (period 112px)
+    # Subtle periodic soil strata & pebble texture (period 112px, clipped cleanly inside each half)
     rng = random.Random(20261218)
-    pebbles = [(rng.randrange(0, 112), rng.randrange(26, 94), rng.choice([2, 3])) for _ in range(42)]
+    pebbles = [(rng.randrange(2, 108), rng.randrange(26, 92), rng.choice([2, 3])) for _ in range(42)]
     for ox in (0, 112):
         for px, py, sz in pebbles:
             col = SAND_SH if (px + py) % 2 == 0 else SOIL_DEEP
             d.rectangle([px + ox, py, px + ox + sz, py + max(1, sz - 1)], fill=col)
 
-    # Lower band shading
-    d.rectangle([0, 96, w - 1, 111], fill=SAND_SH)
-    d.rectangle([0, 108, w - 1, 111], fill=SOIL_DEEP)
+    # Keep the bottom edge pure SAND (#DED895) so it merges seamlessly into GROUND_COLOR below the tile.
     return img
 
 
@@ -666,8 +663,14 @@ def main() -> None:
     for idx, pose in enumerate(("up", "mid", "down")):
         save_png(draw_bird(pose), f"bird-{idx}.png")
 
-    save_png(draw_background(), "background.png")
-    save_png(draw_ground(), "ground.png")
+    bg = draw_background()
+    assert all(bg.getpixel((x, 0)) == SKY_MID for x in range(bg.width)), "background top edge must match SKY_MID"
+    save_png(bg, "background.png")
+
+    ground = draw_ground()
+    assert all(ground.getpixel((x, ground.height - 1)) == SAND for x in range(ground.width)), "ground bottom edge must match SAND"
+    assert ground.crop((0, 0, 112, ground.height)).tobytes() == ground.crop((112, 0, 224, ground.height)).tobytes(), "ground must repeat cleanly every 112px"
+    save_png(ground, "ground.png")
 
     body = draw_pipe_body()
     save_png(body, "pipes/pipe-top.png")

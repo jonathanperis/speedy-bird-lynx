@@ -5,7 +5,7 @@ This page takes you from a fresh clone to the game running in the dev server, th
 ## Prerequisites
 
 - **Bun** for dependency installation and root scripts
-- **Node.js** >=22.12 for the build toolchains; use npm scripts to run Astro
+- **Node.js** >=22.23.4 for the build toolchains; use npm scripts to run Astro
 - **Java 21**, Android SDK **Platform 37.2**, and current Android command-line tools (minimum supported device API remains 21)
 - **Xcode**, **Ruby >=3.2**, and Bundler (for iOS)
 
@@ -63,7 +63,7 @@ Pick a simulator or device and run. The project packages the current `dist/main.
 
 ## Web / GitHub Pages
 
-The public web surface is the Astro site in `docs/`. It renders the landing page, plays the real ReactLynx build on it, and generates wiki pages from `docs/wiki/*.md`. Astro 7 requires Node.js >=22.12, so use the npm scripts for the docs dev server/build even though dependencies are installed from `bun.lock`.
+The public web surface is the Astro site in `docs/`. It renders the landing page, plays the real ReactLynx build on it, and generates wiki pages from `docs/wiki/*.md`. Astro 7 requires Node.js >=22.23.4, so use the npm scripts for the docs dev server/build even though dependencies are installed from `bun.lock`.
 
 The home page loads `main.web.bundle` and the Lynx web runtime from `docs/public/play/`, so build them at the repository root first (and again after changing the app):
 
@@ -107,9 +107,9 @@ In development the host needs two terminals. Pass `?bundle=<url>` to load a bund
 | `bun run dev:web-host` | Serve the Lynx web host on port 4000 (with `bun run dev`) |
 | `bun run build:web-host` | Build the self-contained standalone host (after `bun run build`) |
 | `bun run build:site` | Build `main.web.bundle` and the Lynx web runtime into `docs/public/play/` for the website |
-| `cd docs && npm run dev` | Start Astro docs/dev site with Node >=22.12 |
-| `cd docs && npm run build` | Build Astro GitHub Pages output to `docs/out/` with Node >=22.12 |
-| `cd docs && npm run preview` | Preview the production docs build with Node >=22.12 |
+| `cd docs && npm run dev` | Start Astro docs/dev site with Node >=22.23.4 |
+| `cd docs && npm run build` | Build Astro GitHub Pages output to `docs/out/` with Node >=22.23.4 |
+| `cd docs && npm run preview` | Preview the production docs build with Node >=22.23.4 |
 | `cd docs && npm run check:site` | Validate generated routes, links, IDs, and metadata after building |
 | `cd android && ./gradlew assembleDebug` | Build debug Android APK |
 | `cd android && ./gradlew assembleRelease` | Build release Android APK |

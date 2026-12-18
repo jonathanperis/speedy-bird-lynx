@@ -4,7 +4,7 @@ Astro 7 static site deployed to [GitHub Pages](https://jonathanperis.dev/speedy-
 
 ## Run locally
 
-Use **Node.js >=22.12** to execute Astro and **Bun** to install the lockfile. The home page needs the game in `public/play/` (generated, not committed), so first run `bun run build:site` in the repository root, and again after changing the app. Then, from `docs/`:
+Use **Node.js >=22.23.4** to execute Astro and **Bun** to install the lockfile. The home page needs the game in `public/play/` (generated, not committed), so first run `bun run build:site` in the repository root, and again after changing the app. Then, from `docs/`:
 
 ```sh
 bun install --frozen-lockfile
