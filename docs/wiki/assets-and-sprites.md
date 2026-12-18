@@ -79,10 +79,9 @@ The game-over panel score uses `<text>` elements positioned absolutely over the 
 
 ## Credits
 
-- Sprites from [The Spriters Resource](https://www.spriters-resource.com/fullview/59894/)
-- Sound effects from [The Sounds Resource](https://www.sounds-resource.com/mobile/flappybird/sound/5309/)
-- Original Flappy Bird by [Dong Nguyen](https://en.wikipedia.org/wiki/Flappy_Bird)
-- Earlier Canvas recreation by [noanonoa](https://github.com/noanonoa/flappy-bird), preserved in this repository's history
+- All current sprites (`assets/sprites/**`) and sound effects (`assets/audio/*.wav`) are original project assets generated deterministically by `scripts/generate-assets.py` and licensed under the project's MIT license.
+- Gameplay inspired by original Flappy Bird by [Dong Nguyen](https://en.wikipedia.org/wiki/Flappy_Bird).
+- Early repository history preceded the full ReactLynx/TypeScript rewrite (referencing [noanonoa/flappy-bird](https://github.com/noanonoa/flappy-bird) solely as historical ancestry; no upstream code or assets remain in current source).
 
 ## Website copies and social assets
 

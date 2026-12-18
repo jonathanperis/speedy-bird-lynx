@@ -2,6 +2,7 @@
   "name": "speedy-bird-lynx",
   "version": "1.0.0",
   "private": true,
+  "license": "MIT",
   "type": "module",
   "packageManager": "bun@1.3.12",
   "engines": {

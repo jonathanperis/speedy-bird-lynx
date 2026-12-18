@@ -65,7 +65,7 @@ Page titles and descriptions come from `PAGE_META`; the layout derives canonical
 
 ## Assets and credits
 
-Root `assets/` is the canonical game artwork/audio source. The game itself embeds its sprites in the bundle and `bun run build:site` copies its sounds. The site's own artwork uses copies of the sprites under `public/assets/`: when they change, run `bun run assets:sync`; archived sprite sheets under `assets/sprites/unused/` are not served. The site build only copies public assets and does not perform synchronization. Preserve the original-game, upstream Canvas recreation, sprite, and sound attribution in the manual and footer.
+Root `assets/` is the canonical game artwork/audio source. The game itself embeds its sprites in the bundle and `bun run build:site` copies its sounds. The site's own artwork uses copies of the sprites under `public/assets/`: when they change, run `bun run assets:sync`; archived sprite sheets under `assets/sprites/unused/` are not served. The site build only copies public assets and does not perform synchronization. Preserve the original-artwork attribution and gameplay inspiration notice in the manual and footer.
 
 The home page has no game code of its own: it loads `main.web.bundle` in a `<lynx-view>`, so the website always plays exactly what the native apps run. `astro.config.mjs` lets Vite read the app's `src/` (constants and engine functions for the facts, the scenery, and the timing panel) and `web-host/` (the browser bridge). The best score uses the `speedy-bird.preferences.v1` key shared with the standalone web host. See [Web rendering surfaces](wiki/architecture.md#web-rendering-surfaces) for how the runtime is built and loaded.
 

@@ -176,8 +176,8 @@ Quality gates include dependency audits, Biome lint/format checks, TypeScript ch
 
 ## Credits
 
-Original Flappy Bird by Dong Nguyen. This project's history includes the [Canvas recreation by noanonoa](https://github.com/noanonoa/flappy-bird). Sprite and sound sources are recorded in [Assets and Sprites](docs/wiki/assets-and-sprites.md).
+Gameplay inspired by original Flappy Bird by Dong Nguyen. All current sprites and sound effects are original project assets generated deterministically by [`scripts/generate-assets.py`](scripts/generate-assets.py); see [Assets and Sprites](docs/wiki/assets-and-sprites.md).
 
 ## License
 
-MIT — see [LICENSE](LICENSE)
+Project source code and generated assets: MIT — see [LICENSE](LICENSE). Third-party libraries and web fonts retain their own licenses — see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
