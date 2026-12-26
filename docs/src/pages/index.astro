@@ -2,6 +2,7 @@
 import { Code } from 'astro:components';
 import SiteFooter from '../components/SiteFooter.astro';
 import SiteHeader from '../components/SiteHeader.astro';
+import SupportBlock from '../components/SupportBlock.astro';
 import BaseLayout from '../layouts/BaseLayout.astro';
 import { BG_H, BG_W, CANVAS_HEIGHT, CANVAS_WIDTH, GROUND_H, GROUND_W } from '../../../src/constants.ts';
 import { BRIDGE_ROWS, HOST_LINKS } from '../lib/bridge';
@@ -316,6 +317,12 @@ const structuredData = {
           ))}
         </ol>
         <p><a class="button" href={docs}>Open the manual</a></p>
+      </section>
+
+      <section class="sheet" id="support" aria-labelledby="support-title">
+        <p class="sheet-caption">Support</p>
+        <h2 id="support-title">Support Speedy Bird</h2>
+        <SupportBlock variant="sheet" idPrefix="home-support" />
       </section>
     </div>
   </main>

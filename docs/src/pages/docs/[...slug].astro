@@ -2,6 +2,7 @@
 import type { MarkdownInstance } from 'astro';
 import SiteFooter from '../../components/SiteFooter.astro';
 import SiteHeader from '../../components/SiteHeader.astro';
+import SupportBlock from '../../components/SupportBlock.astro';
 import BaseLayout from '../../layouts/BaseLayout.astro';
 import { ARTICLE_NUMBERS, PAGE_META, PAGE_SOURCES, SECTION_CATEGORIES, SECTION_ORDER } from '../../lib/docs-sidebar.config';
 import { renderDoc } from '../../lib/render-doc';
@@ -119,6 +120,8 @@ const description = PAGE_META[slug].description;
           </a>
         )}
       </nav>
+
+      <SupportBlock variant="compact" idPrefix="docs-support" />
     </main>
 
     {doc.headings.length > 1 && (
