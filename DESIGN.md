@@ -127,9 +127,6 @@ color change, rewrite it.
    (ReactLynx, Rspeedy, Lynx SDK), credits (Flappy Bird by Dong Nguyen; sprite sources),
    license, source link.
 
-The consent banner keeps its behavior and adopts the new tokens (paper sheet, ink border,
-sentence-case buttons).
-
 The ground strip under the game band is a static row of the real ground tile; only the game
 itself moves on the page.
 
@@ -188,5 +185,5 @@ Lighthouse on the built site: performance 97–98, accessibility, best practices
 | D · Content and extras | Voice pass on all wiki pages and README, 404 scene (the bird hits a pipe, real sprites, the real collision rule), Open Graph image rendered from an HTML template with the site's fonts, icons redrawn from the sprite | Copy review against the Voice rules; OG image under 100 KB (48 KB) |
 
 Each PR is checked at 390, 768, 1280 and 1440 px against this file, with Lighthouse
-accessibility at 100 and performance at 95 or above, no third-party requests (analytics only
-after consent), and `prefers-reduced-motion` stopping everything except the game itself.
+accessibility at 100 and performance at 95 or above, no third-party requests without
+`PUBLIC_GA_ID`, and `prefers-reduced-motion` stopping everything except the game itself.
