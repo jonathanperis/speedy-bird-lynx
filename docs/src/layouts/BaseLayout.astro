@@ -71,11 +71,11 @@ const data = structuredData ?? {
     <meta name="twitter:creator" content="@jonathanperis" />
 
     <script type="application/ld+json" set:html={jsonLd(data)} />
+    <Analytics />
     <slot name="head" />
   </head>
   <body>
     <a class="skip-link" href={`#${mainId}`}>Skip to content</a>
     <slot />
-    <Analytics />
   </body>
 </html>

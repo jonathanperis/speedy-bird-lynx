@@ -1,149 +1,21 @@
 ---
-// Optional Google Analytics with Consent Mode v2. Nothing renders unless PUBLIC_GA_ID is set.
-// Every storage type defaults to "denied", and gtag.js is not even requested until the visitor
-// accepts in the banner below; the choice is remembered in localStorage. Render this at the end
-// of <body>. Buttons marked [data-analytics-settings] (render them only when GA_ID is set, with
-// the hidden attribute) reopen the banner.
-import { GA_ID as gaId } from '../lib/analytics';
+// Optional Google Analytics 4. Nothing renders unless PUBLIC_GA_ID is a valid measurement ID.
+import { GA_ID } from '../lib/analytics';
 ---
 
-{gaId && (
+{GA_ID && (
   <>
-    <section id="analytics-consent" class="consent" aria-labelledby="analytics-consent-title" hidden>
-      <p id="analytics-consent-title" class="consent-title">Analytics</p>
-      <p class="consent-text">
-        Can we count your visit with Google Analytics? It stays off, with no cookies, unless you accept.
-      </p>
-      <div class="consent-actions">
-        <button type="button" class="consent-accept" data-consent="granted">Accept</button>
-        <button type="button" class="consent-decline" data-consent="denied">Decline</button>
-      </div>
-    </section>
-    <script is:inline define:vars={{ gaId }}>
-      const STORAGE_KEY = 'speedy-bird.analytics-consent';
+    <script
+      is:inline
+      async
+      src={`https://www.googletagmanager.com/gtag/js?id=${GA_ID}`}
+    ></script>
+    <script is:inline define:vars={{ GA_ID }}>
       window.dataLayer = window.dataLayer || [];
       function gtag() { window.dataLayer.push(arguments); }
-      gtag('consent', 'default', {
-        ad_storage: 'denied',
-        ad_user_data: 'denied',
-        ad_personalization: 'denied',
-        analytics_storage: 'denied',
-        functionality_storage: 'denied',
-        personalization_storage: 'denied',
-        security_storage: 'denied',
-      });
-
-      let loaded = false;
-      const load = () => {
-        if (loaded) return;
-        loaded = true;
-        gtag('js', new Date());
-        gtag('config', gaId);
-        const script = document.createElement('script');
-        script.async = true;
-        script.src = `https://www.googletagmanager.com/gtag/js?id=${encodeURIComponent(gaId)}`;
-        document.head.append(script);
-      };
-      const read = () => {
-        try { return localStorage.getItem(STORAGE_KEY); } catch { return null; }
-      };
-      const write = (value) => {
-        try { localStorage.setItem(STORAGE_KEY, value); } catch { /* Ask again next visit. */ }
-      };
-      const clearCookies = () => {
-        for (const cookie of document.cookie.split(';')) {
-          const name = cookie.split('=')[0].trim();
-          if (name === '_ga' || name.startsWith('_ga_')) {
-            for (const domain of ['', `; domain=${location.hostname}`, `; domain=.${location.hostname}`]) {
-              document.cookie = `${name}=; max-age=0; path=/${domain}`;
-            }
-          }
-        }
-      };
-
-      const banner = document.getElementById('analytics-consent');
-      const apply = (choice) => {
-        if (choice === 'granted') {
-          gtag('consent', 'update', { analytics_storage: 'granted' });
-          load();
-        } else if (loaded) {
-          gtag('consent', 'update', { analytics_storage: 'denied' });
-          clearCookies();
-        }
-      };
-
-      const saved = read();
-      if (saved === 'granted' || saved === 'denied') apply(saved);
-      else banner.hidden = false;
-
-      banner.addEventListener('click', (event) => {
-        const choice = event.target.closest('[data-consent]')?.dataset.consent;
-        if (!choice) return;
-        write(choice);
-        apply(choice);
-        banner.hidden = true;
-      });
-      banner.addEventListener('keydown', (event) => {
-        if (event.key === 'Escape') banner.hidden = true; // Dismiss for now; ask again next visit.
-      });
-      for (const button of document.querySelectorAll('[data-analytics-settings]')) {
-        button.hidden = false;
-        button.addEventListener('click', () => {
-          banner.hidden = false;
-          banner.querySelector('[data-consent]').focus();
-        });
-      }
+      window.gtag = gtag;
+      gtag('js', new Date());
+      gtag('config', GA_ID);
     </script>
   </>
 )}
-
-<style>
-  .consent {
-    position: fixed;
-    right: max(1rem, env(safe-area-inset-right));
-    bottom: max(1rem, env(safe-area-inset-bottom));
-    z-index: 200;
-    width: min(23rem, calc(100vw - 2rem));
-    padding: 1rem 1.1rem 1.1rem;
-    color: var(--ink);
-    background: var(--sheet);
-    border: var(--border);
-    box-shadow: var(--shadow);
-    font-family: var(--font-body);
-  }
-
-  .consent[hidden] {
-    display: none;
-  }
-
-  .consent-title {
-    margin: 0 0 0.3rem;
-    font: 700 1.25rem/1.1 var(--font-head);
-  }
-
-  .consent-text {
-    margin: 0 0 0.9rem;
-    font-size: 0.95rem;
-    line-height: 1.5;
-  }
-
-  .consent-actions {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.6rem;
-  }
-
-  .consent-actions button {
-    min-height: 44px;
-    padding: 0.5rem 1rem;
-    color: var(--ink);
-    background: var(--sheet);
-    border: var(--border);
-    font: 700 1.15rem/1 var(--font-head);
-    cursor: pointer;
-  }
-
-  .consent-actions .consent-accept {
-    background: var(--gold);
-  }
-</style>
