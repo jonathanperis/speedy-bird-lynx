@@ -29,6 +29,7 @@
   },
   "overrides": {
     "css-what": ">=8.1.0",
+    "domutils": ">=4.0.3",
     "http-cache-semantics": "^4.3.0",
     "postcss": "^8.5.29",
     "semver": ">=7.8.6",
