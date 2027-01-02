@@ -11,7 +11,7 @@ final class BundleTemplateProvider: NSObject, LynxTemplateProvider {
                 return
             }
             do {
-                callback(try Data(contentsOf: URL(fileURLWithPath: path)), nil)
+                callback(try Data(contentsOf: URL(fileURLWithPath: path), options: .mappedIfSafe), nil)
             } catch {
                 callback(nil, error)
             }

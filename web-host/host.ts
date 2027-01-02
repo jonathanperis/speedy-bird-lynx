@@ -104,6 +104,7 @@ function createAudio(baseUrl: URL) {
     fetchAll();
     for (const [name, file] of files) {
       void file.then(async (data) => {
+        files.delete(name);
         if (!data) return;
         try {
           buffers.set(name, await audio.decodeAudioData(data.slice(0)));
@@ -246,7 +247,7 @@ export function mountSpeedyBird(view: LynxViewElement, options: HostOptions): Ho
     event.preventDefault();
     if (!event.repeat) host.tap();
   });
-  view.addEventListener('pointerdown', () => audio.unlock());
+  view.addEventListener('pointerdown', () => audio.unlock(), { passive: true });
 
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) pauseView();

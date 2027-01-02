@@ -26,6 +26,8 @@ class SpeedyBirdModule(context: Context, param: Any?) : LynxModule(context, para
     private val announcer = param as? Announcer
     private val preferences = context.getSharedPreferences(PREFERENCES_FILE, Context.MODE_PRIVATE)
     private val loaded: MutableSet<Int> = Collections.newSetFromMap(ConcurrentHashMap())
+    @Volatile
+    private var released = false
     private val pool: SoundPool = SoundPool.Builder()
         .setMaxStreams(MAX_STREAMS)
         .setAudioAttributes(
@@ -43,6 +45,7 @@ class SpeedyBirdModule(context: Context, param: Any?) : LynxModule(context, para
 
     @LynxMethod
     fun play(sound: String) {
+        if (released) return
         val sampleId = sounds[sound] ?: return
         // A sound that has not finished decoding is skipped rather than played late.
         if (sampleId in loaded) pool.play(sampleId, 1f, 1f, 1, 0, 1f)
@@ -50,6 +53,7 @@ class SpeedyBirdModule(context: Context, param: Any?) : LynxModule(context, para
 
     @LynxMethod
     fun stopAudio() {
+        if (released) return
         pool.autoPause()
     }
 
@@ -69,6 +73,7 @@ class SpeedyBirdModule(context: Context, param: Any?) : LynxModule(context, para
     }
 
     override fun destroy() {
+        released = true
         pool.release()
         super.destroy()
     }

@@ -148,6 +148,34 @@ describe('App', () => {
     expect(bird.getAttribute('style')).not.toBe(styleAfterStep);
   });
 
+  test('mid-run flaps play sound without redundant HUD updates', async () => {
+    const { container } = render(<App />);
+    await advance(17);
+    fireEvent.tap(root(container));
+    await advance(17);
+    const hudsAfterStart = bridge.huds.length;
+    const flapsAfterStart = bridge.played.filter((sound) => sound === 'flap').length;
+    // Flap again mid-run while score and state remain unchanged.
+    fireEvent.tap(root(container));
+    await advance(17);
+    expect(bridge.played.filter((sound) => sound === 'flap').length).toBe(flapsAfterStart + 1);
+    expect(bridge.huds).toHaveLength(hudsAfterStart);
+  });
+
+  test('host resume on an idle game-over screen does not restart the frame loop', async () => {
+    const { container } = render(<App />);
+    await advance(17);
+    fireEvent.tap(root(container));
+    await advance(100, 60);
+    expect(frames).toHaveLength(0);
+    await act(async () => {
+      (env.backgroundThread.globalThis.lynx as { getJSModule(name: string): { emit(event: string): void } })
+        .getJSModule('GlobalEventEmitter')
+        .emit('SpeedyBirdResume');
+    });
+    expect(frames).toHaveLength(0);
+  });
+
   test('the host pause event freezes a run until the next tap', async () => {
     const { container } = render(<App />);
     await advance(16);

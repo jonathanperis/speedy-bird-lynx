@@ -19,6 +19,7 @@ class MainActivity : Activity() {
 
     private lateinit var lynxView: LynxView
     private lateinit var announcer: TextView
+    private var pausedByHost = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -73,16 +74,28 @@ class MainActivity : Activity() {
         }
     }
 
+    private fun dispatchPause() {
+        if (pausedByHost) return
+        pausedByHost = true
+        lynxView.sendGlobalEvent(PAUSE_EVENT, JavaOnlyArray())
+    }
+
+    private fun dispatchResume() {
+        if (!pausedByHost) return
+        pausedByHost = false
+        lynxView.sendGlobalEvent(RESUME_EVENT, JavaOnlyArray())
+    }
+
     // A window can lose focus while the activity stays resumed (notification shade, dialogs,
-    // multi-window). Pause then too; the game ignores repeated pause events.
+    // multi-window). Pause then too; duplicate host events are collapsed before crossing JNI.
     override fun onWindowFocusChanged(hasFocus: Boolean) {
         super.onWindowFocusChanged(hasFocus)
         if (hasFocus) {
             // Bars revealed by a swipe or a dialog are hidden again.
             enterImmersiveMode()
-            lynxView.sendGlobalEvent(RESUME_EVENT, JavaOnlyArray())
+            dispatchResume()
         } else {
-            lynxView.sendGlobalEvent(PAUSE_EVENT, JavaOnlyArray())
+            dispatchPause()
         }
     }
 
@@ -95,11 +108,11 @@ class MainActivity : Activity() {
 
     override fun onResume() {
         super.onResume()
-        lynxView.sendGlobalEvent(RESUME_EVENT, JavaOnlyArray())
+        if (hasWindowFocus()) dispatchResume()
     }
 
     override fun onPause() {
-        lynxView.sendGlobalEvent(PAUSE_EVENT, JavaOnlyArray())
+        dispatchPause()
         super.onPause()
     }
 

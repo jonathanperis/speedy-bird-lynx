@@ -104,6 +104,7 @@ const structuredData = {
 >
   <Fragment slot="head">
     <link rel="preload" as="image" href={`${assets}sprites/background.png`} fetchpriority="high" />
+    <link rel="preload" as="image" href={`${assets}sprites/ground.png`} />
     {LYNX_RUNTIME.css.map((file) => <link rel="stylesheet" href={`${play}${file}`} />)}
     {LYNX_RUNTIME.js.map((file) => <script is:inline defer src={`${play}${file}`} />)}
   </Fragment>
@@ -205,7 +206,7 @@ const structuredData = {
                     <td class="medal-cell">
                       {row.medal ? (
                         <>
-                          <img class="sprite" src={`${assets}sprites/medals/medal-${row.medal}.png`} width="22" height="22" alt="" />
+                          <img class="sprite" src={`${assets}sprites/medals/medal-${row.medal}.png`} width="22" height="22" loading="lazy" decoding="async" alt="" />
                           <span>{row.medal[0].toUpperCase() + row.medal.slice(1)}</span>
                         </>
                       ) : row.note ? <span class="muted">{row.note}</span> : null}
