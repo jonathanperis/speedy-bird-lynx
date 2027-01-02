@@ -33,6 +33,7 @@ import {
   spawnInterval,
   speedMultiplier,
   step,
+  stepInPlace,
   tap,
   tiltForVelocity,
 } from '../src/game/engine.js';
@@ -84,6 +85,41 @@ describe('state transitions', () => {
     const frozen = structuredClone(before);
     step(before);
     expect(before).toEqual(frozen);
+  });
+
+  test('stepInPlace matches pure step across flaps, scoring, crash, and idle', () => {
+    let pure = tap(createGame(99, 2)).state;
+    const inPlace = structuredClone(pure);
+    const pureSounds: SoundName[] = [];
+    const inPlaceSounds: SoundName[] = [];
+
+    for (let i = 0; i < 400; i++) {
+      if (i % 15 === 0 && pure.gameState === STATE_PLAY && pure.birdY > 260) {
+        const t = tap(pure);
+        pure = t.state;
+        pureSounds.push(...t.sounds);
+        const t2 = tap(inPlace);
+        Object.assign(inPlace, t2.state);
+        inPlaceSounds.push(...t2.sounds);
+      }
+      const prevPure = pure;
+      const next = step(pure);
+      pure = next.state;
+      pureSounds.push(...next.sounds);
+
+      const stepped = stepInPlace(inPlace, inPlaceSounds);
+      expect(stepped).toBe(next.state !== prevPure);
+      expect(inPlace).toEqual(pure);
+      expect(inPlaceSounds).toEqual(pureSounds);
+    }
+
+    // Once idle, stepInPlace returns false without mutating frame.
+    const settled = run(playingAt(REST_Y - 1, { birdVelocity: 5 }), RESTART_DELAY_STEPS + 5).state;
+    const frameBefore = settled.frame;
+    const sounds: SoundName[] = [];
+    expect(stepInPlace(settled, sounds)).toBe(false);
+    expect(settled.frame).toBe(frameBefore);
+    expect(sounds).toEqual([]);
   });
 });
 
@@ -165,8 +201,40 @@ describe('pipes and scoring', () => {
   test('speed grows 1% per point and spawning has a floor', () => {
     expect(speedMultiplier(0)).toBe(1);
     expect(speedMultiplier(50)).toBe(1.5);
+    expect(speedMultiplier(-5)).toBe(1);
+    expect(speedMultiplier(Number.NaN)).toBe(1);
+    expect(speedMultiplier(Number.POSITIVE_INFINITY)).toBe(1);
     expect(spawnInterval(0)).toBe(PIPE_SPAWN_INTERVAL);
     expect(spawnInterval(10_000)).toBe(20);
+  });
+
+  test('extreme-speed pipes cannot tunnel through the bird or grant phantom points', () => {
+    // At score 3000, dx = 2.7 * 31 = 83.7 px/step > PIPE_W (55) + 2 * BIRD_RADIUS (24) = 79.
+    const pipeY = PIPE_MIN_Y;
+    const gapTop = pipeY + PIPE_H;
+    const startX = BIRD_X + BIRD_RADIUS + 2; // 94 -> 10.3; pipe.x + PIPE_W = 65.3 < 68
+
+    // Bird outside the gap: must collide and must NOT increment score.
+    const crashStart = playingAt(gapTop - 30, {
+      score: 3000,
+      bestScore: 3000,
+      pipes: [{ id: 0, x: startX, y: pipeY, passed: false }],
+    });
+    const crashed = step(crashStart);
+    expect(crashed.state.gameState).toBe(STATE_OVER);
+    expect(crashed.state.score).toBe(3000);
+    expect(crashed.sounds).toEqual(['collision']);
+
+    // Bird centered inside the gap: passes cleanly and scores +1.
+    const clearStart = playingAt(gapTop + PIPE_GAP / 2, {
+      score: 3000,
+      bestScore: 3000,
+      pipes: [{ id: 0, x: startX, y: pipeY, passed: false }],
+    });
+    const cleared = step(clearStart);
+    expect(cleared.state.gameState).toBe(STATE_PLAY);
+    expect(cleared.state.score).toBe(3001);
+    expect(cleared.sounds).toEqual(['score']);
   });
 
   test('collision boxes cover both pipe bodies but not the gap', () => {
@@ -223,6 +291,12 @@ describe('presentation helpers', () => {
     expect(consumeElapsed(clock, STEP_MS / 2)).toBe(1);
     expect(consumeElapsed(clock, 10_000)).toBe(Math.floor(MAX_FRAME_MS / STEP_MS));
     expect(consumeElapsed({ accumulator: 0 }, -50)).toBe(0);
+    // Adversarial non-finite clocks must never poison the accumulator.
+    const resilient = { accumulator: 5 };
+    expect(consumeElapsed(resilient, Number.NaN)).toBe(0);
+    expect(consumeElapsed(resilient, Number.NEGATIVE_INFINITY)).toBe(0);
+    expect(resilient.accumulator).toBe(5);
+    expect(consumeElapsed({ accumulator: 0 }, Number.POSITIVE_INFINITY)).toBe(Math.floor(MAX_FRAME_MS / STEP_MS));
   });
 
   test('the playfield fits the screen and sits on the bottom edge', () => {
@@ -235,5 +309,7 @@ describe('presentation helpers', () => {
     // Wide desktop: fill the height, center horizontally.
     expect(fitViewport(1280, 750)).toEqual({ scale: 1, x: 440, y: 0 });
     expect(fitViewport(0, 0)).toEqual({ scale: 1, x: 0, y: 0 });
+    expect(fitViewport(Number.NaN, 750)).toEqual({ scale: 1, x: 0, y: 0 });
+    expect(fitViewport(400, Number.POSITIVE_INFINITY)).toEqual({ scale: 1, x: 0, y: 0 });
   });
 });

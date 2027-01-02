@@ -66,10 +66,10 @@ The five sound effects are 16-bit mono PCM WAV at 22.05 kHz, with leading and tr
 
 ## Background and ground tiling
 
-Both the background and ground use 5 copies laid out horizontally in a flex row; adjacent tiles overlap by one pixel so fractional scaling never shows a seam. The main-thread loop translates the container left. Background offset wraps at one tile width (276px); ground offset wraps at half its tile width (112px), matching the repeated ground pattern.
+Both the background and ground use 3 copies laid out horizontally in a flex row; adjacent tiles overlap by one pixel so fractional scaling never shows a seam. The main-thread loop translates the container left. Background offset wraps at one tile width (276px); ground offset wraps at half its tile width (112px), matching the repeated ground pattern.
 
-- **Background**: 5 tiles at 276px each = 1380px total, scrolls at `0.2 * speedMultiplier` px/frame
-- **Ground**: 5 tiles at 224px each = 1120px total, scrolls at `2.7 * speedMultiplier` px/frame
+- **Background**: 3 tiles at 276px each = 828px total (covers the 400px playfield plus one 276px wrap cycle), scrolls at `0.2 * speedMultiplier` px/frame
+- **Ground**: 3 tiles at 224px each = 672px total (covers the 400px playfield plus one 112px wrap cycle), scrolls at `2.7 * speedMultiplier` px/frame
 
 ## Score display
 

@@ -7,6 +7,7 @@ import com.lynx.jsbridge.LynxMethod
 import com.lynx.jsbridge.LynxModule
 import com.lynx.react.bridge.Callback
 import java.util.Collections
+import java.util.concurrent.ConcurrentHashMap
 
 /**
  * `NativeModules.SpeedyBirdModule` for the game (see src/platform/host.ts): low-latency
@@ -24,7 +25,7 @@ class SpeedyBirdModule(context: Context, param: Any?) : LynxModule(context, para
 
     private val announcer = param as? Announcer
     private val preferences = context.getSharedPreferences(PREFERENCES_FILE, Context.MODE_PRIVATE)
-    private val loaded: MutableSet<Int> = Collections.synchronizedSet(HashSet())
+    private val loaded: MutableSet<Int> = Collections.newSetFromMap(ConcurrentHashMap())
     private val pool: SoundPool = SoundPool.Builder()
         .setMaxStreams(MAX_STREAMS)
         .setAudioAttributes(

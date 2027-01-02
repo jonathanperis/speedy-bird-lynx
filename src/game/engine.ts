@@ -118,7 +118,8 @@ function nextRandom(state: number): number {
 
 /** Speed multiplier for a score: 1% faster per point. */
 export function speedMultiplier(score: number): number {
-  return 1 + score * SPEED_PER_POINT;
+  const safe = Number.isFinite(score) && score > 0 ? score : 0;
+  return 1 + safe * SPEED_PER_POINT;
 }
 
 export function spawnInterval(score: number): number {
@@ -129,6 +130,11 @@ export function spawnInterval(score: number): number {
 export function tiltForVelocity(velocity: number): number {
   const angle = (velocity - TILT_LEVEL_VELOCITY) * TILT_PER_VELOCITY;
   return Math.max(ROTATION_UP, Math.min(ROTATION_DOWN, angle));
+}
+
+function collidesVerticallyWithPipe(birdY: number, pipe: PipeData): boolean {
+  const gapTop = pipe.y + PIPE_H;
+  return birdY - BIRD_RADIUS < gapTop || birdY + BIRD_RADIUS > gapTop + PIPE_GAP;
 }
 
 // #region collision
@@ -171,20 +177,22 @@ export function tap(state: GameSnapshot): Transition {
   };
 }
 
-/** Advance one fixed simulation step. Returns the input object unchanged when idle. */
-export function step(previous: GameSnapshot): Transition {
-  if (isIdle(previous)) return { state: previous, sounds: [] };
+function endRun(state: GameSnapshot, sounds: SoundName[], sound: SoundName): void {
+  state.gameState = STATE_OVER;
+  if (state.score > state.bestScore) {
+    state.bestScore = state.score;
+    state.newBest = true;
+  }
+  sounds.push(sound);
+}
 
-  const state: GameSnapshot = { ...previous, pipes: previous.pipes.map((pipe) => ({ ...pipe })) };
-  const sounds: SoundName[] = [];
-  const endRun = (sound: SoundName) => {
-    state.gameState = STATE_OVER;
-    if (state.score > state.bestScore) {
-      state.bestScore = state.score;
-      state.newBest = true;
-    }
-    sounds.push(sound);
-  };
+/**
+ * Advance `state` in place by one fixed step, appending any sounds to `sounds`.
+ * Returns `false` without mutating when the snapshot is already idle.
+ * Used by the main-thread frame loop to avoid per-frame object and array churn.
+ */
+export function stepInPlace(state: GameSnapshot, sounds: SoundName[]): boolean {
+  if (isIdle(state)) return false;
 
   if (state.gameState === STATE_READY) {
     if (state.frame % ANIM_GETREADY_INTERVAL === 0) state.birdFrame = (state.birdFrame + 1) % 4;
@@ -203,7 +211,7 @@ export function step(previous: GameSnapshot): Transition {
       state.birdRotation = ROTATION_DOWN;
       state.grounded = true;
       // A ground hit ends the run; after a pipe hit it is the landing thud.
-      if (state.gameState === STATE_PLAY) endRun('fall');
+      if (state.gameState === STATE_PLAY) endRun(state, sounds, 'fall');
       else sounds.push('fall');
     } else if (state.birdY - BIRD_H / 2 <= 0) {
       // Ceiling: stop rising instead of sticking to the top of the screen.
@@ -229,18 +237,50 @@ export function step(previous: GameSnapshot): Transition {
       });
     }
 
-    for (const pipe of state.pipes) {
-      pipe.x -= dx;
+    const pipes = state.pipes;
+    let collided = false;
+    let write = 0;
+    for (let i = 0; i < pipes.length; i++) {
+      const pipe = pipes[i];
+      if (!pipe) continue;
+      const prevX = pipe.x;
+      pipe.x = prevX - dx;
+
+      // High-speed tunneling guard: when dx >= PIPE_W + 2 * BIRD_RADIUS, a pipe can jump
+      // completely over the bird in one step. Test the gap before awarding a point.
+      if (
+        !collided &&
+        prevX >= BIRD_X + BIRD_RADIUS &&
+        pipe.x + PIPE_W <= BIRD_X - BIRD_RADIUS &&
+        collidesVerticallyWithPipe(state.birdY, pipe)
+      ) {
+        collided = true;
+      }
+
       // Score as soon as the bird's trailing edge clears the pipe, not when it leaves the screen.
-      if (!pipe.passed && pipe.x + PIPE_W < BIRD_X - BIRD_RADIUS) {
+      if (!collided && !pipe.passed && pipe.x + PIPE_W < BIRD_X - BIRD_RADIUS) {
         pipe.passed = true;
         state.score++;
         sounds.push('score');
       }
-    }
-    state.pipes = state.pipes.filter((pipe) => pipe.x >= -PIPE_W);
 
-    if (state.pipes.some((pipe) => collidesWithPipe(state.birdY, pipe))) endRun('collision');
+      if (pipe.x >= -PIPE_W) {
+        if (write !== i) pipes[write] = pipe;
+        write++;
+      }
+    }
+    if (write !== pipes.length) pipes.length = write;
+
+    if (!collided) {
+      for (let i = 0; i < pipes.length; i++) {
+        const pipe = pipes[i];
+        if (pipe && collidesWithPipe(state.birdY, pipe)) {
+          collided = true;
+          break;
+        }
+      }
+    }
+    if (collided) endRun(state, sounds, 'collision');
 
     state.bgX = (state.bgX - BG_DX * multiplier) % BG_W;
     state.groundX = (state.groundX - GROUND_DX * multiplier) % (GROUND_W / 2);
@@ -249,6 +289,21 @@ export function step(previous: GameSnapshot): Transition {
   }
 
   state.frame++;
+  return true;
+}
+
+/** Advance one fixed simulation step. Returns the input object unchanged when idle. */
+export function step(previous: GameSnapshot): Transition {
+  if (isIdle(previous)) return { state: previous, sounds: [] };
+
+  const pipes: PipeData[] = [];
+  for (let i = 0; i < previous.pipes.length; i++) {
+    const pipe = previous.pipes[i];
+    if (pipe) pipes.push({ id: pipe.id, x: pipe.x, y: pipe.y, passed: pipe.passed });
+  }
+  const state: GameSnapshot = { ...previous, pipes };
+  const sounds: SoundName[] = [];
+  stepInPlace(state, sounds);
   return { state, sounds };
 }
 
@@ -261,7 +316,8 @@ export interface StepClock {
  * backgrounded app) are clamped so the game never fast-forwards through a collision.
  */
 export function consumeElapsed(clock: StepClock, elapsedMs: number): number {
-  clock.accumulator += Math.max(0, Math.min(elapsedMs, MAX_FRAME_MS));
+  if (!(elapsedMs > 0)) return 0;
+  clock.accumulator += elapsedMs > MAX_FRAME_MS ? MAX_FRAME_MS : elapsedMs;
   const steps = Math.floor(clock.accumulator / STEP_MS);
   clock.accumulator -= steps * STEP_MS;
   return steps;
@@ -278,7 +334,9 @@ export interface Viewport {
  * is centered horizontally, and sits on the bottom edge so extra height becomes sky.
  */
 export function fitViewport(width: number, height: number): Viewport {
-  if (width <= 0 || height <= 0) return { scale: 1, x: 0, y: 0 };
+  if (!Number.isFinite(width) || !Number.isFinite(height) || width <= 0 || height <= 0) {
+    return { scale: 1, x: 0, y: 0 };
+  }
   const scale = Math.min(width / CANVAS_WIDTH, height / CANVAS_HEIGHT);
   return { scale, x: (width - CANVAS_WIDTH * scale) / 2, y: height - CANVAS_HEIGHT * scale };
 }
