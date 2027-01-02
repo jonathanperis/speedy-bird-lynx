@@ -247,10 +247,12 @@ export function stepInPlace(state: GameSnapshot, sounds: SoundName[]): boolean {
       pipe.x = prevX - dx;
 
       // High-speed tunneling guard: when dx >= PIPE_W + 2 * BIRD_RADIUS, a pipe can jump
-      // completely over the bird in one step. Test the gap before awarding a point.
+      // completely past the bird in one step (either from ahead or mid-overlap). Test the
+      // gap before awarding a point so fast pipes can never bypass collision.
       if (
         !collided &&
-        prevX >= BIRD_X + BIRD_RADIUS &&
+        dx >= PIPE_W + 2 * BIRD_RADIUS &&
+        prevX + PIPE_W > BIRD_X - BIRD_RADIUS &&
         pipe.x + PIPE_W <= BIRD_X - BIRD_RADIUS &&
         collidesVerticallyWithPipe(state.birdY, pipe)
       ) {

@@ -55,9 +55,12 @@ export function useGame() {
   const [viewport, setViewport] = useState<Viewport>({ scale: 1, x: 0, y: 0 });
 
   // Background thread: play sounds, persist a new best score, and update the HUD.
-  const onGameEvent = (next: Hud, sounds: SoundName[]) => {
+  // Sound-only events (such as mid-run flaps) pass `next = null` to skip React reconciliation
+  // and `reportHud` JSON serialization when no HUD field changed.
+  const onGameEvent = (next: Hud | null, sounds: SoundName[]) => {
     const bridge = getHostBridge();
     for (const sound of sounds) bridge?.play(sound);
+    if (!next) return;
     if (next.bestScore > savedBest.current) {
       savedBest.current = next.bestScore;
       bridge?.savePreferences(serializePreferences({ version: 1, bestScore: next.bestScore }));
@@ -111,9 +114,7 @@ export function useGame() {
       else timerCancel(handle as unknown as ReturnType<typeof setTimeout>);
     };
 
-    const OPACITY_0 = { opacity: '0' };
-    const OPACITY_1 = { opacity: '1' };
-    const DISPLAY_NONE = { display: 'none' };
+    const showPipeStyle = { display: 'flex', transform: '' };
     const NO_SOUNDS: SoundName[] = [];
     const BIRD_LEFT = BIRD_X - BIRD_W / 2;
     const BIRD_HALF_H = BIRD_H / 2;
@@ -148,20 +149,18 @@ export function useGame() {
       if (bird && (birdY !== lastBirdY || birdRot !== lastBirdRot)) {
         lastBirdY = birdY;
         lastBirdRot = birdRot;
-        bird.setStyleProperties({
-          transform: `translate(${BIRD_LEFT}px, ${birdY / 100}px) rotate(${birdRot / 100}deg)`,
-        });
+        bird.setStyleProperty('transform', `translate(${BIRD_LEFT}px, ${birdY / 100}px) rotate(${birdRot / 100}deg)`);
       }
 
       const birdFrame = game.birdFrame;
       if (birdFrame !== lastBirdFrame) {
         if (lastBirdFrame === -1) {
           for (let index = 0; index < birdFrames.length; index++) {
-            birdFrames[index]?.setStyleProperties(index === birdFrame ? OPACITY_1 : OPACITY_0);
+            birdFrames[index]?.setStyleProperty('opacity', index === birdFrame ? '1' : '0');
           }
         } else {
-          birdFrames[lastBirdFrame]?.setStyleProperties(OPACITY_0);
-          birdFrames[birdFrame]?.setStyleProperties(OPACITY_1);
+          birdFrames[lastBirdFrame]?.setStyleProperty('opacity', '0');
+          birdFrames[birdFrame]?.setStyleProperty('opacity', '1');
         }
         lastBirdFrame = birdFrame;
       }
@@ -169,13 +168,13 @@ export function useGame() {
       const bgX = quantize(game.bgX);
       if (background && bgX !== lastBgX) {
         lastBgX = bgX;
-        background.setStyleProperties({ transform: `translateX(${bgX / 100}px)` });
+        background.setStyleProperty('transform', `translateX(${bgX / 100}px)`);
       }
 
       const groundX = quantize(game.groundX);
       if (ground && groundX !== lastGroundX) {
         lastGroundX = groundX;
-        ground.setStyleProperties({ transform: `translateX(${groundX / 100}px)` });
+        ground.setStyleProperty('transform', `translateX(${groundX / 100}px)`);
       }
 
       const pipes = game.pipes;
@@ -192,17 +191,18 @@ export function useGame() {
         liveMask |= 1 << slotIndex;
         if (slot.pipeId !== pipe.id) {
           slot.pipeId = pipe.id;
-          slot.top?.setStyleProperties({ transform: `translateY(${pipe.y}px)` });
-          slot.bottom?.setStyleProperties({ transform: `translateY(${pipe.y + PIPE_H + PIPE_GAP}px)` });
+          slot.top?.setStyleProperty('transform', `translateY(${pipe.y}px)`);
+          slot.bottom?.setStyleProperty('transform', `translateY(${pipe.y + PIPE_H + PIPE_GAP}px)`);
         }
         const pipeX = quantize(pipe.x);
         if (!slot.visible) {
           slot.visible = true;
           slot.x = pipeX;
-          slot.root?.setStyleProperties({ display: 'flex', transform: `translateX(${pipeX / 100}px)` });
+          showPipeStyle.transform = `translateX(${pipeX / 100}px)`;
+          slot.root?.setStyleProperties(showPipeStyle);
         } else if (pipeX !== slot.x) {
           slot.x = pipeX;
-          slot.root?.setStyleProperties({ transform: `translateX(${pipeX / 100}px)` });
+          slot.root?.setStyleProperty('transform', `translateX(${pipeX / 100}px)`);
         }
       }
 
@@ -215,7 +215,7 @@ export function useGame() {
           slot.pipeId = -1;
           slot.visible = false;
           slot.x = Number.NaN;
-          slot.root?.setStyleProperties(DISPLAY_NONE);
+          slot.root?.setStyleProperty('display', 'none');
         }
       }
       activeSlotMask = liveMask;
@@ -230,6 +230,11 @@ export function useGame() {
         pubNewBest !== game.newBest ||
         pubPaused !== paused;
       if (!changed && sounds.length === 0) return;
+      const payload = sounds.length > 0 ? sounds.slice() : [];
+      if (!changed) {
+        void runOnBackground(onGameEvent)(null, payload);
+        return;
+      }
       hasPublished = true;
       pubState = game.gameState;
       pubScore = game.score;
@@ -243,7 +248,7 @@ export function useGame() {
         newBest: pubNewBest,
         paused: pubPaused,
       };
-      void runOnBackground(onGameEvent)(next, sounds.length > 0 ? sounds.slice() : []);
+      void runOnBackground(onGameEvent)(next, payload);
     };
 
     // #region frame-loop
@@ -273,7 +278,7 @@ export function useGame() {
     // #endregion frame-loop
 
     const wake = () => {
-      if (handle || paused) return;
+      if (handle || paused || isIdle(game)) return;
       lastTime = Date.now();
       clock.accumulator = 0;
       handle = requestFrame(frame);
@@ -294,7 +299,14 @@ export function useGame() {
         }
         const transition = tap(game);
         if (transition.state === game) return;
+        const stateChanged = transition.state.gameState !== game.gameState;
         game = transition.state;
+        // Start each new run or restart with a clean step clock instead of inheriting
+        // leftover sub-step accumulator jitter from the idle hover loop.
+        if (stateChanged) {
+          lastTime = Date.now();
+          clock.accumulator = 0;
+        }
         render();
         publish(transition.sounds);
         wake();

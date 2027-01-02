@@ -90,6 +90,11 @@ final class SpeedyBirdModule: NSObject, LynxModule {
     }
 
     func destroy() {
-        stopAudio()
+        audioQueue.async {
+            for player in self.players.values {
+                player.stop()
+            }
+            self.players.removeAll()
+        }
     }
 }

@@ -235,6 +235,18 @@ describe('pipes and scoring', () => {
     expect(cleared.state.gameState).toBe(STATE_PLAY);
     expect(cleared.state.score).toBe(3001);
     expect(cleared.sounds).toEqual(['score']);
+
+    // Mid-overlap exit tunneling: pipe starts partially overlapping the bird and jumps
+    // completely past its trailing edge in one step while the bird is outside the gap.
+    const midOverlapStart = playingAt(gapTop - 30, {
+      score: 3000,
+      bestScore: 3000,
+      pipes: [{ id: 0, x: BIRD_X + BIRD_RADIUS - 2, y: pipeY, passed: false }],
+    });
+    const midOverlapCrash = step(midOverlapStart);
+    expect(midOverlapCrash.state.gameState).toBe(STATE_OVER);
+    expect(midOverlapCrash.state.score).toBe(3000);
+    expect(midOverlapCrash.sounds).toEqual(['collision']);
   });
 
   test('collision boxes cover both pipe bodies but not the gap', () => {

@@ -32,8 +32,14 @@ export function createTimingPanel(panel: HTMLElement) {
     shown.set(element, value);
     element.textContent = value;
   };
+  let lastStateAttr = '';
+  let lastNewBest = false;
   const setState = (state: string) => {
-    panel.dataset.state = state.toLowerCase();
+    const attr = state.toLowerCase();
+    if (lastStateAttr !== attr) {
+      lastStateAttr = attr;
+      panel.dataset.state = attr;
+    }
     set(fields.state, state);
   };
 
@@ -56,8 +62,12 @@ export function createTimingPanel(panel: HTMLElement) {
       const next = MEDALS.find((medal) => hud.score < medal.score);
       set(fields.medal, next ? `${next.name} in ${next.score - hud.score}` : 'Platinum ✓');
       set(fields.best, String(hud.bestScore));
-      if (hud.gameState === STATE_OVER && hud.newBest) panel.dataset.newBest = 'true';
-      else delete panel.dataset.newBest;
+      const isNewBest = hud.gameState === STATE_OVER && hud.newBest;
+      if (isNewBest !== lastNewBest) {
+        lastNewBest = isNewBest;
+        if (isNewBest) panel.dataset.newBest = 'true';
+        else delete panel.dataset.newBest;
+      }
     },
     /** The game could not start in this browser. */
     fail() {
