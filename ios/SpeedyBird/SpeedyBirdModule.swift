@@ -29,7 +29,7 @@ final class SpeedyBirdModule: NSObject, LynxModule {
         "swoosh": "sfx_swooshing",
     ]
 
-    private let audioQueue = DispatchQueue(label: "com.jonathanperis.speedybird.audio")
+    private let audioQueue = DispatchQueue(label: "com.jonathanperis.speedybird.audio", qos: .userInteractive)
     private var players: [String: AVAudioPlayer] = [:]
 
     override init() {
@@ -69,6 +69,8 @@ final class SpeedyBirdModule: NSObject, LynxModule {
             for player in self.players.values {
                 player.stop()
                 player.currentTime = 0
+                // Keep audio hardware buffers warm so the first flap after resume stays instant.
+                player.prepareToPlay()
             }
         }
     }

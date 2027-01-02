@@ -24,6 +24,7 @@ The restart delay stops a frantic final tap from skipping the results panel. Onc
 |----------|---------|
 | `createGame(seed, bestScore)` | New Ready-state snapshot. The seed is mixed and drives a xorshift32 generator stored in the snapshot, so runs are reproducible. |
 | `step(state)` | Advance one fixed step and return `{ state, sounds }`. Never mutates its input. |
+| `stepInPlace(state, sounds)` | Advance `state` in place by one fixed step, appending sounds to `sounds` (used by the main-thread loop to avoid per-frame allocations). |
 | `tap(state)` | Apply a tap: start, flap, or restart. |
 | `consumeElapsed(clock, ms)` | Convert wall time into whole steps; gaps longer than 250 ms are clamped. |
 | `fitViewport(width, height)` | Scale and offset that fit the 400x750 playfield on a screen. |
@@ -33,9 +34,9 @@ The restart delay stops a frantic final tap from skipping the results panel. Onc
 
 The loop runs on the Lynx main thread with `lynx.requestAnimationFrame`, so it follows the display's refresh. Each frame:
 
-1. Measure elapsed time and convert it into fixed 1/60 s steps (`consumeElapsed`). Speed does not depend on the refresh rate: a 120 Hz display takes a step every other frame, and a slow frame takes several steps.
-2. Run `step()` for each pending step and collect sound events.
-3. Render by writing `transform`/`opacity`/`display` styles directly to the bird, scenery, and pipe slots with `setStyleProperties`. A value is written only when it changes.
+1. Measure elapsed time and convert it into fixed 1/60 s steps (`consumeElapsed`). Speed does not depend on the refresh rate: a 120 Hz display takes a step every other frame (skipping render and publish on zero-step frames), and a slow frame takes several steps.
+2. Run `stepInPlace()` for each pending step and collect sound events into a reusable buffer.
+3. Render by writing `transform`/`opacity`/`display` styles directly to the bird, scenery, and pipe slots with `setStyleProperties`. A value is written only when its quantized display value changes.
 4. If the state, score, best score, or pause flag changed, or sounds were produced, call the background thread once with `runOnBackground`. React then updates the score, overlays, and accessibility label, the host plays the sounds, and a new best score is saved.
 5. Request the next frame unless the game is idle.
 

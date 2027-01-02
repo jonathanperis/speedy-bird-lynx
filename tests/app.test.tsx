@@ -132,6 +132,22 @@ describe('App', () => {
     expect(label(container)).toBe('Speedy Bird. Score 0. Tap to flap.');
   });
 
+  test('high-refresh zero-step frames skip redundant style writes and stay scheduled', async () => {
+    const { container } = render(<App />);
+    // Complete one full 1/60 s step so the accumulator is near 0 before testing 120Hz half-steps.
+    await advance(17);
+    fireEvent.tap(root(container));
+    await advance(17);
+    const bird = container.querySelector('#bird') as Element;
+    const styleAfterStep = bird.getAttribute('style');
+    await advance(8);
+    expect(bird.getAttribute('style')).toBe(styleAfterStep);
+    expect(frames).toHaveLength(1);
+    // The next 9ms completes the 16.67ms step and advances the bird.
+    await advance(9);
+    expect(bird.getAttribute('style')).not.toBe(styleAfterStep);
+  });
+
   test('the host pause event freezes a run until the next tap', async () => {
     const { container } = render(<App />);
     await advance(16);

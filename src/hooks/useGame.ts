@@ -12,7 +12,7 @@ import type { LayoutChangeEvent, MainThread } from '@lynx-js/types';
 import { BIRD_H, BIRD_W, BIRD_X, PIPE_GAP, PIPE_H, PIPE_POOL_SIZE, STALL_PAUSE_MS } from '../constants.js';
 import type { HudSummary } from '../game/announcements.js';
 import { announcementFor } from '../game/announcements.js';
-import { consumeElapsed, createGame, fitViewport, isIdle, step, tap } from '../game/engine.js' with {
+import { consumeElapsed, createGame, fitViewport, isIdle, stepInPlace, tap } from '../game/engine.js' with {
   runtime: 'shared',
 };
 import type { GameSnapshot, Viewport } from '../game/engine.js';
@@ -85,6 +85,8 @@ export function useGame() {
       top: find(`pipe-${index}-top`),
       bottom: find(`pipe-${index}-bottom`),
       pipeId: -1,
+      x: Number.NaN,
+      visible: false,
     }));
 
     // Lynx 4.1 exposes requestAnimationFrame on the main-thread `lynx` object; newer
@@ -109,80 +111,139 @@ export function useGame() {
       else timerCancel(handle as unknown as ReturnType<typeof setTimeout>);
     };
 
-    // Only touch the element tree when a style value actually changes.
-    const applied = new Map<MainThread.Element, Record<string, string>>();
-    const setStyle = (element: MainThread.Element | null, styles: Record<string, string>) => {
-      if (!element) return;
-      const previous = applied.get(element) ?? {};
-      const changed: Record<string, string> = {};
-      let dirty = false;
-      for (const key of Object.keys(styles)) {
-        if (previous[key] !== styles[key]) {
-          changed[key] = styles[key] as string;
-          dirty = true;
-        }
-      }
-      if (!dirty) return;
-      element.setStyleProperties(changed);
-      applied.set(element, { ...previous, ...changed });
-    };
+    const OPACITY_0 = { opacity: '0' };
+    const OPACITY_1 = { opacity: '1' };
+    const DISPLAY_NONE = { display: 'none' };
+    const NO_SOUNDS: SoundName[] = [];
+    const BIRD_LEFT = BIRD_X - BIRD_W / 2;
+    const BIRD_HALF_H = BIRD_H / 2;
+    // Quantize rendered coordinates to 0.01px so identical sub-hundredth positions skip
+    // style writes and IEEE-754 tails never bloat CSS transform strings.
+    const quantize = (value: number) => Math.round(value * 100);
 
     let game: GameSnapshot = createGame(seed, 0);
     const clock = { accumulator: 0 };
+    const frameSounds: SoundName[] = [];
     let handle = 0;
     let lastTime = 0;
     let paused = false;
-    let published: Hud | null = null;
+
+    let lastBirdY = Number.NaN;
+    let lastBirdRot = Number.NaN;
+    let lastBirdFrame = -1;
+    let lastBgX = Number.NaN;
+    let lastGroundX = Number.NaN;
+    let activeSlotMask = 0;
+
+    let hasPublished = false;
+    let pubState = game.gameState;
+    let pubScore = game.score;
+    let pubBest = game.bestScore;
+    let pubNewBest = game.newBest;
+    let pubPaused = paused;
 
     const render = () => {
-      setStyle(bird, {
-        transform: `translate(${BIRD_X - BIRD_W / 2}px, ${game.birdY - BIRD_H / 2}px) rotate(${game.birdRotation}deg)`,
-      });
-      birdFrames.forEach((element, index) => {
-        setStyle(element, { opacity: index === game.birdFrame ? '1' : '0' });
-      });
-      setStyle(background, { transform: `translateX(${game.bgX}px)` });
-      setStyle(ground, { transform: `translateX(${game.groundX}px)` });
+      const birdY = quantize(game.birdY - BIRD_HALF_H);
+      const birdRot = quantize(game.birdRotation);
+      if (bird && (birdY !== lastBirdY || birdRot !== lastBirdRot)) {
+        lastBirdY = birdY;
+        lastBirdRot = birdRot;
+        bird.setStyleProperties({
+          transform: `translate(${BIRD_LEFT}px, ${birdY / 100}px) rotate(${birdRot / 100}deg)`,
+        });
+      }
+
+      const birdFrame = game.birdFrame;
+      if (birdFrame !== lastBirdFrame) {
+        if (lastBirdFrame === -1) {
+          for (let index = 0; index < birdFrames.length; index++) {
+            birdFrames[index]?.setStyleProperties(index === birdFrame ? OPACITY_1 : OPACITY_0);
+          }
+        } else {
+          birdFrames[lastBirdFrame]?.setStyleProperties(OPACITY_0);
+          birdFrames[birdFrame]?.setStyleProperties(OPACITY_1);
+        }
+        lastBirdFrame = birdFrame;
+      }
+
+      const bgX = quantize(game.bgX);
+      if (background && bgX !== lastBgX) {
+        lastBgX = bgX;
+        background.setStyleProperties({ transform: `translateX(${bgX / 100}px)` });
+      }
+
+      const groundX = quantize(game.groundX);
+      if (ground && groundX !== lastGroundX) {
+        lastGroundX = groundX;
+        ground.setStyleProperties({ transform: `translateX(${groundX / 100}px)` });
+      }
+
+      const pipes = game.pipes;
+      if (pipes.length === 0 && activeSlotMask === 0) return;
 
       // Pipe ids are sequential and at most three are alive, so id % pool never collides.
-      const live = new Set<number>();
-      for (const pipe of game.pipes) {
+      let liveMask = 0;
+      for (let i = 0; i < pipes.length; i++) {
+        const pipe = pipes[i];
+        if (!pipe) continue;
         const slotIndex = pipe.id % PIPE_POOL_SIZE;
         const slot = slots[slotIndex];
         if (!slot) continue;
-        live.add(slotIndex);
+        liveMask |= 1 << slotIndex;
         if (slot.pipeId !== pipe.id) {
           slot.pipeId = pipe.id;
-          setStyle(slot.top, { transform: `translateY(${pipe.y}px)` });
-          setStyle(slot.bottom, { transform: `translateY(${pipe.y + PIPE_H + PIPE_GAP}px)` });
+          slot.top?.setStyleProperties({ transform: `translateY(${pipe.y}px)` });
+          slot.bottom?.setStyleProperties({ transform: `translateY(${pipe.y + PIPE_H + PIPE_GAP}px)` });
         }
-        setStyle(slot.root, { display: 'flex', transform: `translateX(${pipe.x}px)` });
+        const pipeX = quantize(pipe.x);
+        if (!slot.visible) {
+          slot.visible = true;
+          slot.x = pipeX;
+          slot.root?.setStyleProperties({ display: 'flex', transform: `translateX(${pipeX / 100}px)` });
+        } else if (pipeX !== slot.x) {
+          slot.x = pipeX;
+          slot.root?.setStyleProperties({ transform: `translateX(${pipeX / 100}px)` });
+        }
       }
-      slots.forEach((slot, index) => {
-        if (live.has(index) || slot.pipeId === -1) return;
-        slot.pipeId = -1;
-        setStyle(slot.root, { display: 'none' });
-      });
+
+      const staleMask = activeSlotMask & ~liveMask;
+      if (staleMask !== 0) {
+        for (let index = 0; index < PIPE_POOL_SIZE; index++) {
+          if ((staleMask & (1 << index)) === 0) continue;
+          const slot = slots[index];
+          if (!slot) continue;
+          slot.pipeId = -1;
+          slot.visible = false;
+          slot.x = Number.NaN;
+          slot.root?.setStyleProperties(DISPLAY_NONE);
+        }
+      }
+      activeSlotMask = liveMask;
     };
 
     const publish = (sounds: SoundName[]) => {
-      const next: Hud = {
-        gameState: game.gameState,
-        score: game.score,
-        bestScore: game.bestScore,
-        newBest: game.newBest,
-        paused,
-      };
       const changed =
-        !published ||
-        published.gameState !== next.gameState ||
-        published.score !== next.score ||
-        published.bestScore !== next.bestScore ||
-        published.newBest !== next.newBest ||
-        published.paused !== next.paused;
+        !hasPublished ||
+        pubState !== game.gameState ||
+        pubScore !== game.score ||
+        pubBest !== game.bestScore ||
+        pubNewBest !== game.newBest ||
+        pubPaused !== paused;
       if (!changed && sounds.length === 0) return;
-      published = next;
-      void runOnBackground(onGameEvent)(next, sounds);
+      hasPublished = true;
+      pubState = game.gameState;
+      pubScore = game.score;
+      pubBest = game.bestScore;
+      pubNewBest = game.newBest;
+      pubPaused = paused;
+      const next: Hud = {
+        gameState: pubState,
+        score: pubScore,
+        bestScore: pubBest,
+        newBest: pubNewBest,
+        paused: pubPaused,
+      };
+      void runOnBackground(onGameEvent)(next, sounds.length > 0 ? sounds.slice() : []);
     };
 
     // #region frame-loop
@@ -194,18 +255,18 @@ export function useGame() {
       lastTime = now;
       if (game.gameState === STATE_PLAY && elapsed >= STALL_PAUSE_MS) {
         paused = true;
-        publish([]);
+        publish(NO_SOUNDS);
         return;
       }
       const steps = consumeElapsed(clock, elapsed);
-      const sounds: SoundName[] = [];
-      for (let index = 0; index < steps; index++) {
-        const transition = step(game);
-        game = transition.state;
-        sounds.push(...transition.sounds);
+      if (steps > 0) {
+        frameSounds.length = 0;
+        for (let index = 0; index < steps; index++) {
+          if (!stepInPlace(game, frameSounds)) break;
+        }
+        render();
+        publish(frameSounds);
       }
-      render();
-      publish(sounds);
       // Stop the loop once nothing can change until the next tap.
       if (!isIdle(game)) handle = requestFrame(frame);
     };
@@ -227,7 +288,7 @@ export function useGame() {
       tap() {
         if (paused) {
           paused = false;
-          publish([]);
+          publish(NO_SOUNDS);
           wake();
           return;
         }
@@ -244,7 +305,7 @@ export function useGame() {
         halt();
         if (game.gameState === STATE_PLAY && !paused) {
           paused = true;
-          publish([]);
+          publish(NO_SOUNDS);
         }
       },
       resume() {
@@ -252,8 +313,8 @@ export function useGame() {
       },
       setBest(bestScore: number) {
         if (bestScore <= game.bestScore) return;
-        game = { ...game, bestScore };
-        publish([]);
+        game.bestScore = bestScore;
+        publish(NO_SOUNDS);
       },
       stop() {
         halt();
@@ -262,7 +323,7 @@ export function useGame() {
     };
 
     render();
-    publish([]);
+    publish(NO_SOUNDS);
     wake();
     if (pendingTapRef.current) {
       pendingTapRef.current = false;
@@ -327,7 +388,9 @@ export function useGame() {
 
   const onLayout = useCallback((event: LayoutChangeEvent) => {
     const { width, height } = event.detail;
-    if (width > 0 && height > 0) setViewport(fitViewport(width, height));
+    if (!Number.isFinite(width) || !Number.isFinite(height) || width <= 0 || height <= 0) return;
+    const next = fitViewport(width, height);
+    setViewport((prev) => (prev.scale === next.scale && prev.x === next.x && prev.y === next.y ? prev : next));
   }, []);
 
   return { rootRef, handleTap, hud, viewport, onLayout };

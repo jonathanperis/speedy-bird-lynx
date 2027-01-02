@@ -74,6 +74,8 @@ function parseHud(data: unknown): Hud | null {
   }
 }
 
+const MAX_CONCURRENT_VOICES = 8;
+
 /**
  * Sound effects through Web Audio: decoded once, low latency, overlapping playback. The
  * context is created on the first user gesture, as browsers require; the files are fetched
@@ -119,7 +121,7 @@ function createAudio(baseUrl: URL) {
       if (!context) {
         if (typeof AudioContext !== 'function') return;
         try {
-          context = new AudioContext();
+          context = new AudioContext({ latencyHint: 'interactive' });
         } catch {
           return;
         }
@@ -129,7 +131,19 @@ function createAudio(baseUrl: URL) {
     },
     play(sound: SoundName) {
       const buffer = buffers.get(sound);
-      if (this.muted || !context || !buffer) return;
+      if (this.muted || !context || context.state === 'closed' || !buffer) return;
+      // Drop oldest voice if rapid taps saturate the mixer, preventing unbounded node growth.
+      if (playing.size >= MAX_CONCURRENT_VOICES) {
+        const oldest = playing.values().next().value;
+        if (oldest) {
+          playing.delete(oldest);
+          try {
+            oldest.stop();
+          } catch {
+            // Already stopped.
+          }
+        }
+      }
       const source = context.createBufferSource();
       source.buffer = buffer;
       source.connect(context.destination);
